@@ -180,3 +180,258 @@ def _part_6_milestone():
     # print(**tiktoken.get_encoding('cl100k_base')._special_tokens)
 
 
+def _part_7_milestone():
+
+    # === Part G: minbpe: train and encode chunk by chunk (1:25:29) ===
+    # --- Step G1: Train BPE chunk by chunk ---
+    class RegexTokenizer(Tokenizer):
+
+        def __init__(self, pattern=None):
+            super().__init__()
+            self.pattern = GPT4_SPLIT_PATTERN if pattern is None else pattern
+            self.compiled_pattern = re.compile(self.pattern)
+            self.special_tokens = {}
+            self.inverse_special_tokens = {}
+
+        def train(self, text, vocab_size, verbose=False):
+            assert vocab_size >= 256
+            num_merges = vocab_size - 256
+
+            # split the text up into text chunks
+            text_chunks = re.findall(self.compiled_pattern, text)
+
+            # input text preprocessing
+            ids = [list(ch.encode("utf-8")) for ch in text_chunks]
+
+            # iteratively merge the most common pairs to create new tokens
+            merges = {} # (int, int) -> int
+            vocab = {idx: bytes([idx]) for idx in range(256)} # idx -> bytes
+            for i in range(num_merges):
+                # count the number of times every consecutive pair appears
+                # your code: stats, the pair counts added up over all chunks
+                # print(i, text_chunks, ids, '\n', type(ids), type(ids[0]))
+                stats = {}
+                for chunk_id in ids:
+                    get_stats(chunk_id, stats)
+                # find the pair with the highest count
+                pair = max(stats, key=stats.get)
+                # mint a new token: assign it the next available id
+                idx = 256 + i
+                # replace all occurrences of pair in ids with idx
+                # your code: merge the pair inside each chunk
+                # for i, chunk_id in enumerate(ids):
+                #    new_id = merge(chunk_id, pair, idx)
+                #    ids[i] = new_id
+                ids = [merge(id, pair, idx) for id in ids]
+                # save the merge
+                merges[pair] = idx
+                vocab[idx] = vocab[pair[0]] + vocab[pair[1]]
+
+            # save class variables
+            self.merges = merges # used in encode()
+            self.vocab = vocab   # used in decode()
+
+    # --- Step G2: Encode chunk by chunk, then join the ids ---
+    class RegexTokenizer(Tokenizer):
+
+        def __init__(self, pattern=None):
+            super().__init__()
+            self.pattern = GPT4_SPLIT_PATTERN if pattern is None else pattern
+            self.compiled_pattern = re.compile(self.pattern)
+            self.special_tokens = {}
+            self.inverse_special_tokens = {}
+
+        def train(self, text, vocab_size, verbose=False):
+            assert vocab_size >= 256
+            num_merges = vocab_size - 256
+
+            # split the text up into text chunks
+            text_chunks = re.findall(self.compiled_pattern, text)
+
+            # input text preprocessing
+            ids = [list(ch.encode("utf-8")) for ch in text_chunks]
+
+            # iteratively merge the most common pairs to create new tokens
+            merges = {} # (int, int) -> int
+            vocab = {idx: bytes([idx]) for idx in range(256)} # idx -> bytes
+            for i in range(num_merges):
+                # count the number of times every consecutive pair appears
+                stats = {}
+                for chunk_ids in ids:
+                    # passing in stats will update it in place, adding up counts
+                    get_stats(chunk_ids, stats)
+                # find the pair with the highest count
+                pair = max(stats, key=stats.get)
+                # mint a new token: assign it the next available id
+                idx = 256 + i
+                # replace all occurrences of pair in ids with idx
+                ids = [merge(chunk_ids, pair, idx) for chunk_ids in ids]
+                # save the merge
+                merges[pair] = idx
+                vocab[idx] = vocab[pair[0]] + vocab[pair[1]]
+
+            # save class variables
+            self.merges = merges # used in encode()
+            self.vocab = vocab   # used in decode()
+
+        def decode(self, ids):
+            # given ids (list of integers), return Python string
+            part_bytes = []
+            for idx in ids:
+                if idx in self.vocab:
+                    part_bytes.append(self.vocab[idx])
+                elif idx in self.inverse_special_tokens:
+                    part_bytes.append(self.inverse_special_tokens[idx].encode("utf-8"))
+                else:
+                    raise ValueError(f"invalid token id: {idx}")
+            text_bytes = b"".join(part_bytes)
+            text = text_bytes.decode("utf-8", errors="replace")
+            return text
+
+        def _encode_chunk(self, text_bytes):
+            # return the token ids
+            # let's begin. first, convert all bytes to integers in range 0..255
+            ids = list(text_bytes)
+            while len(ids) >= 2:
+                # find the pair with the lowest merge index
+                stats = get_stats(ids)
+                pair = min(stats, key=lambda p: self.merges.get(p, float("inf")))
+                if pair not in self.merges:
+                    break # nothing else can be merged anymore
+                # otherwise let's merge the best pair (lowest merge index)
+                idx = self.merges[pair]
+                ids = merge(ids, pair, idx)
+            return ids
+
+        def encode_ordinary(self, text):
+            """Encoding that ignores any special tokens."""
+            # split text into chunks of text by categories defined in regex pattern
+            text_chunks = re.findall(self.compiled_pattern, text)
+            # all chunks of text are encoded separately, then results are joined
+            ids = []
+            # your code: encode each chunk on its own and add its ids to ids
+            print(text_chunks)
+            for chunk in text_chunks:
+                ids.extend(self._encode_chunk(chunk.encode("utf-8")))
+            print(ids)
+            return ids
+
+    # --- Step G3: encode: split out special tokens before BPE ---
+    class RegexTokenizer(Tokenizer):
+
+        def __init__(self, pattern=None):
+            super().__init__()
+            self.pattern = GPT4_SPLIT_PATTERN if pattern is None else pattern
+            self.compiled_pattern = re.compile(self.pattern)
+            self.special_tokens = {}
+            self.inverse_special_tokens = {}
+
+        def train(self, text, vocab_size, verbose=False):
+            assert vocab_size >= 256
+            num_merges = vocab_size - 256
+
+            # split the text up into text chunks
+            text_chunks = re.findall(self.compiled_pattern, text)
+
+            # input text preprocessing
+            ids = [list(ch.encode("utf-8")) for ch in text_chunks]
+
+            # iteratively merge the most common pairs to create new tokens
+            merges = {} # (int, int) -> int
+            vocab = {idx: bytes([idx]) for idx in range(256)} # idx -> bytes
+            for i in range(num_merges):
+                # count the number of times every consecutive pair appears
+                stats = {}
+                for chunk_ids in ids:
+                    # passing in stats will update it in place, adding up counts
+                    get_stats(chunk_ids, stats)
+                # find the pair with the highest count
+                pair = max(stats, key=stats.get)
+                # mint a new token: assign it the next available id
+                idx = 256 + i
+                # replace all occurrences of pair in ids with idx
+                ids = [merge(chunk_ids, pair, idx) for chunk_ids in ids]
+                # save the merge
+                merges[pair] = idx
+                vocab[idx] = vocab[pair[0]] + vocab[pair[1]]
+
+            # save class variables
+            self.merges = merges # used in encode()
+            self.vocab = vocab   # used in decode()
+
+        def register_special_tokens(self, special_tokens):
+            self.special_tokens = special_tokens
+            self.inverse_special_tokens = {v: k for k, v in special_tokens.items()}
+
+        def decode(self, ids):
+            # given ids (list of integers), return Python string
+            part_bytes = []
+            for idx in ids:
+                if idx in self.vocab:
+                    part_bytes.append(self.vocab[idx])
+                elif idx in self.inverse_special_tokens:
+                    part_bytes.append(self.inverse_special_tokens[idx].encode("utf-8"))
+                else:
+                    raise ValueError(f"invalid token id: {idx}")
+            text_bytes = b"".join(part_bytes)
+            text = text_bytes.decode("utf-8", errors="replace")
+            return text
+
+        def _encode_chunk(self, text_bytes):
+            # return the token ids
+            # let's begin. first, convert all bytes to integers in range 0..255
+            ids = list(text_bytes)
+            while len(ids) >= 2:
+                # find the pair with the lowest merge index
+                stats = get_stats(ids)
+                pair = min(stats, key=lambda p: self.merges.get(p, float("inf")))
+                if pair not in self.merges:
+                    break # nothing else can be merged anymore
+                # otherwise let's merge the best pair (lowest merge index)
+                idx = self.merges[pair]
+                ids = merge(ids, pair, idx)
+            return ids
+
+        def encode_ordinary(self, text):
+            """Encoding that ignores any special tokens."""
+            # split text into chunks of text by categories defined in regex pattern
+            text_chunks = re.findall(self.compiled_pattern, text)
+            # all chunks of text are encoded separately, then results are joined
+            ids = []
+            for chunk in text_chunks:
+                chunk_bytes = chunk.encode("utf-8") # raw bytes
+                chunk_ids = self._encode_chunk(chunk_bytes)
+                ids.extend(chunk_ids)
+            return ids
+
+        def encode(self, text, allowed_special="none_raise"):
+            special = None
+            if allowed_special == "all":
+                special = self.special_tokens
+            elif allowed_special == "none":
+                special = {}
+            elif allowed_special == "none_raise":
+                special = {}
+                assert all(token not in text for token in self.special_tokens)
+            elif isinstance(allowed_special, set):
+                special = {k: v for k, v in self.special_tokens.items() if k in allowed_special}
+            else:
+                raise ValueError(f"allowed_special={allowed_special} not understood")
+            if not special:
+                return self.encode_ordinary(text)
+            # your code: split text on the escaped special tokens, then encode each part
+            print(special)
+            specialpat = re.compile("(" + r"|".join(re.escape(k) for k in special) + ")")
+            # text_chunks = re.findall(specialpat, text)
+            text_chunks = re.split(specialpat, text)
+            print(text, text_chunks)
+            ids = []
+            for chunk in text_chunks:
+                if chunk in special:
+                    ids.append(special[chunk])
+                    print(special[chunk])
+                else:
+                    ids.extend(self._encode_chunk(chunk.encode("utf-8")))
+            return ids
+
+
