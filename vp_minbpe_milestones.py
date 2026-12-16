@@ -97,3 +97,38 @@ def _part_3_milestone():
     ratio = len(tokens) / len(ids)
 
 
+def _part_4_milestone():
+
+    # === Part D: decode and encode (0:42:48) ===
+    # --- Step D1: Build the vocab from the merges ---
+    # your code: vocab, from id to bytes
+    vocab = {idx: bytes([idx]) for idx in range(256)}
+    # print(vocab)
+    for pair, id in merges.items():
+        vocab[id] = vocab[pair[0]] + vocab[pair[1]]
+    print(vocab)
+
+    # --- Step D2: decode: from ids to text ---
+    def decode(ids):
+        # given ids (list of integers), return Python string
+        # your code: join the bytes of each id, then decode them to text
+        text = ''.join([vocab[id].decode(errors='replace') for id in ids])
+        print(text)
+        return text
+
+    # --- Step D3: encode: merge the earliest learned pair first ---
+    def encode(text):
+        # given a string, return list of integers (the tokens)
+        tokens = list(text.encode("utf-8"))
+        while len(tokens) >= 2:
+            stats = get_stats(tokens)
+            # your code: pair, the pair with the lowest merge id; stop when it is not a merge
+            pair = min(stats, key=lambda x: merges.get(x, float('inf')))
+            print(stats, '\n', pair, '\n', merges, '\n')
+            if pair not in merges:
+                break
+            idx = merges[pair]
+            tokens = merge(tokens, pair, idx)
+        return tokens
+
+
