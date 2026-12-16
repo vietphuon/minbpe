@@ -435,3 +435,95 @@ def _part_7_milestone():
             return ids
 
 
+def _part_8_milestone():
+
+    # === Part H: GPT4Tokenizer: recover merges and byte shuffle (1:25:51) ===
+    # --- Step H1: recover_merges: rebuild GPT-4 merges from tiktoken ---
+    # Setup context from lecture:
+    # import tiktoken
+    # 
+    # def bpe(mergeable_ranks, token, max_rank):
+    #     # helper used to reconstruct the merge tree of a merged byte sequence
+    #     parts = [bytes([b]) for b in token]
+    #     while True:
+    #         min_idx = None
+    #         min_rank = None
+    #         for i, pair in enumerate(zip(parts[:-1], parts[1:])):
+    #             rank = mergeable_ranks.get(pair[0] + pair[1])
+    #             if rank is not None and (min_rank is None or rank < min_rank):
+    #                 min_idx = i
+    #                 min_rank = rank
+    #         if min_rank is None or (max_rank is not None and min_rank >= max_rank):
+    #             break
+    #         parts = parts[:min_idx] + [parts[min_idx] + parts[min_idx + 1]] + parts[min_idx + 2:]
+    #     return parts
+    # 
+    # enc = tiktoken.get_encoding("cl100k_base")
+    def recover_merges(mergeable_ranks):
+        merges = {}
+        # your code: recover each (ix0, ix1) -> rank merge from mergeable_ranks
+        # print(mergeable_ranks.items())
+        # token = b'abc'
+        # print([bytes([b]) for b in token])
+        # (ix0, ix1) -> rank
+        for byte_token, rank in mergeable_ranks.items():
+            # check byte is multi-byte?
+            # b'abc' -> parts ['a', 'b', 'c'] -> parts ['ab', 'c']
+            parents = bpe(mergeable_ranks, byte_token, max_rank=rank)
+            if len(parents) < 2:
+                continue
+            elif len(parents) == 2:
+                parent_a, parent_b = parents
+            else:
+                raise Exception("WTF")
+            print(parent_a, parent_b, rank, parent_a.decode("utf-8", errors="replace"), mergeable_ranks[parent_a])
+
+            merges[(mergeable_ranks[parent_a], mergeable_ranks[parent_b])] = rank
+        return merges
+
+    # --- Step H2: GPT4Tokenizer: byte shuffle to match tiktoken ---
+    class GPT4Tokenizer(RegexTokenizer):
+
+        def __init__(self):
+            super().__init__(pattern=GPT4_SPLIT_PATTERN)
+            enc = tiktoken.get_encoding("cl100k_base")
+            mergeable_ranks = enc._mergeable_ranks
+            self.merges = recover_merges(mergeable_ranks)
+            vocab = {idx: bytes([idx]) for idx in range(256)}
+            for (p0, p1), idx in self.merges.items():
+                vocab[idx] = vocab[p0] + vocab[p1]
+            self.vocab = vocab
+            # your code: byte_shuffle and inverse_byte_shuffle for raw bytes 0..255
+            self.byte_shuffle = {i:mergeable_ranks.get(bytes([i])) for i in range(256)}
+            self.inverse_byte_shuffle = {rank:i for i, rank in self.byte_shuffle.items()}
+            self.register_special_tokens(GPT4_SPECIAL_TOKENS)
+
+        def _encode_chunk(self, text_bytes):
+            # your code: permute text_bytes with byte_shuffle, then run super()._encode_chunk
+            # "permute"?
+            # print(self.byte_shuffle)
+            ids = [b for b in text_bytes] # b looped from b'text_bytes is already an int!!!
+            print("Here:", ids)
+            ids = [self.byte_shuffle[id] for id in ids]
+            print("There:", ids)
+            ids = super()._encode_chunk(ids)
+            print("Where:", ids)
+            return ids
+
+        def decode(self, ids):
+            # your code: join vocab bytes, then un-permute with inverse_byte_shuffle
+            print("Bere:", ids)
+            ids = [self.vocab[id] for id in ids] # List[bytes]
+            print("Mere:", ids)
+            # ids = [self.inverse_byte_shuffle[id] for id in ids]
+            text_bytes = b"".join(ids) # bytes
+            print("Yere:", text_bytes)
+            text_bytes = [self.inverse_byte_shuffle[b] for b in text_bytes]  # bytes -for> List[int] -> List[int]
+            print("Lere:", text_bytes)
+            text_bytes = bytes(text_bytes) # List[int] -> bytes
+            print(text_bytes)
+            text = text_bytes.decode("utf-8", errors="replace")
+            print("Tere:", text)
+            return text
+
+
