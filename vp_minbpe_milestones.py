@@ -132,3 +132,26 @@ def _part_4_milestone():
         return tokens
 
 
+def _part_5_milestone():
+
+    # === Part E: GPT-2 vs GPT-4 regex split and tiktoken (0:57:37) ===
+    # --- Step E1: The GPT-2 split pattern ---
+    # Setup context from lecture:
+    # import regex as re
+    # your code: gpt2pat, the GPT-2 split pattern
+    gpt2pat = re.compile(r"""'m|'s|'re|'ll|'ve|'d|'t| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+""")
+    print(re.findall(gpt2pat, "He's a cat sat on!!!!?"))
+
+    # --- Step E2: tiktoken: GPT-2 and GPT-4 on the same string ---
+    # your code: ids_gpt2 and ids_gpt4, the same string in both tokenizers
+    text = "    hello world!!!"
+    enc = tiktoken.get_encoding('gpt2')
+    ids_gpt2 = enc.encode(text)
+    enc = tiktoken.get_encoding('cl100k_base')
+    ids_gpt4 = enc.encode(text)
+
+    # --- Step E3: Upgrade GPT-2 regex to GPT-4 (cl100k_base) ---
+    # your code: gpt4pat, the GPT-4 (cl100k_base) split pattern
+    gpt4pat = re.compile(r"""(?i:'re|'s|'m|'ve|'t|'d|'ll)|[^\r\n\p{L}\p{N}]?+\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]++[\r\n]*|\s*[\r\n]|\s+(?!\S)|\s+""")
+
+
