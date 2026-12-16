@@ -68,3 +68,32 @@ def _part_2_milestone():
         return newids
 
 
+def _part_3_milestone():
+
+    # === Part C: The BPE training loop (0:34:58) ===
+    # --- Step C1: Pick the vocab size and copy the tokens ---
+    # your code: vocab_size, num_merges and a copy of tokens called ids
+    import copy
+
+    vocab_size = 266
+    num_merges = 10
+    ids = copy.deepcopy(tokens)
+
+    # --- Step C2: The training loop: merge the top pair again and again ---
+    merges = {}  # (int, int) -> int
+    print(ids, '\n', num_merges)
+    for i in range(num_merges):
+        # your code: count, pick the top pair, merge it into a new id, and save the merge
+        stats = get_stats(ids)
+        print(stats)
+        top_pair = max(stats, key=lambda x:stats[x])
+        print(top_pair)
+        merges[top_pair] = 256 + i
+        ids = merge(ids, top_pair, 256 + i)
+        print(ids)
+
+    # --- Step C3: The compression ratio ---
+    # your code: ratio, the compression ratio
+    ratio = len(tokens) / len(ids)
+
+
