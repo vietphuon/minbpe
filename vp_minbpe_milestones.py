@@ -155,3 +155,28 @@ def _part_5_milestone():
     gpt4pat = re.compile(r"""(?i:'re|'s|'m|'ve|'t|'d|'ll)|[^\r\n\p{L}\p{N}]?+\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]++[\r\n]*|\s*[\r\n]|\s+(?!\S)|\s+""")
 
 
+def _part_6_milestone():
+
+    # === Part F: Special tokens (1:18:26) ===
+    # --- Step F1: Encode text that holds the end-of-text token ---
+    # Setup context from lecture:
+    # import tiktoken
+    # enc = tiktoken.get_encoding("gpt2")
+    # your code: ids, with the special token allowed
+    ids = enc.encode("hello<|endoftext|>world", allowed_special='all')
+
+    # --- Step F2: Fork cl100k_base and add two special tokens ---
+    enc = tiktoken.Encoding(
+        name="cl100k_im",
+        pat_str=cl100k_base._pat_str,
+        mergeable_ranks=cl100k_base._mergeable_ranks,
+        # your code: special_tokens, the old ones plus <|im_start|> = 100264 and <|im_end|> = 100265
+        special_tokens= {
+            **tiktoken.get_encoding('cl100k_base')._special_tokens,
+            "<|im_start|>": 100264,
+            "<|im_end|>": 100265
+        }
+    )
+    # print(**tiktoken.get_encoding('cl100k_base')._special_tokens)
+
+
