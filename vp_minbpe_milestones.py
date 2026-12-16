@@ -15,3 +15,56 @@ def _part_1_milestone():
     print(b)
 
 
+def _part_2_milestone():
+
+    # === Part B: Count pairs and merge the top pair (0:27:03) ===
+    # --- Step B1: Turn the text into a list of byte values ---
+    # Setup context from lecture:
+    # text = "the cat sat on the mat. the cat ate the rat, then the rat sat on the hat. 안녕하세요 👋"
+    # your code: tokens, the text as a list of byte values
+    tokens = list(text.encode())
+
+    # --- Step B2: get_stats: count each consecutive pair ---
+    print(tokens)
+
+    def get_stats(ids):
+        counts = {}
+        # your code: count each consecutive pair in ids
+
+        for x, y in zip(ids, ids[1:]):
+            print(x, y)
+            if (x, y) not in counts:
+                counts[(x, y)] = 0
+            counts[(x, y)] += 1
+        return counts
+
+    # --- Step B3: Find the most common pair ---
+    stats = get_stats(tokens)
+    # your code: top_pair, the most common pair
+    print(stats)
+    top_pair = max(stats, key=lambda x: stats[x])
+    print(top_pair)
+
+    # --- Step B4: merge: swap each match of the pair for a new id ---
+    def merge(ids, pair, idx):
+        newids = []
+        i = 0
+        # your code: the while loop that swaps each match of pair for idx
+        print(ids, pair, idx)
+        while True:
+            print(i, newids)
+            if i == len(ids):
+                break
+            if i+1 == len(ids):
+                newids.append(ids[i])
+                break
+            if (ids[i], ids[i+1]) == pair:
+                newids.append(idx)
+                i += 2
+            else:
+                newids.append(ids[i])
+                i += 1
+            print("->", i, newids)
+        return newids
+
+
